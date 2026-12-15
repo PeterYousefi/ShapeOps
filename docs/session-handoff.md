@@ -301,3 +301,9 @@ The requirements matrix (docs/requirements-matrix.md) was updated with current e
 
 Branch chore/portfolio-clean-branding cleans all company-specific or job-requisition identifiers across the repository to ensure ShapeOps stands as a general, production-grade engineering portfolio.
 Updated docs/portfolio-walkthrough.md, README.md, src/main.tsx, and docs/requirements-matrix.md.
+
+## Current increment — Starlette test client dependency
+
+The pinned Starlette 1.9.0 TestClient warns when it falls back to plain httpx. Added httpx2==2.18.1 to development requirements while retaining httpx for the independent benchmark client. A regression test asserts TestClient inherits from httpx2.Client. Application CI now audits requirements-dev.txt, which includes runtime plus test/build tooling.
+
+Local verification: full backend/native CAD suite 396 passed, one platform-specific skip (448.37s) with the migrated TestClient and no deprecation warning. pip-audit over development requirements found no known vulnerabilities. Production frontend build passed (the Three.js chunk retains its existing >500 kB advisory). Local browser tests were not rerun because this dependency-only change does not alter UI code and no API/browser services were running. Hosted application, container, Kubernetes and Terraform checks remain required before merge. UI, backend runtime dependencies and CAD data remain unchanged.

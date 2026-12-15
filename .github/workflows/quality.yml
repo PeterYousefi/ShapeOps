@@ -25,7 +25,7 @@ jobs:
       - run: python scripts/workflow_policy.py
       - run: ruff check backend scripts tests --select F
       - run: mypy backend --ignore-missing-imports --follow-imports=silent
-      - run: pip-audit -r requirements.txt
+      - run: pip-audit -r requirements-dev.txt
       - run: npm audit --omit=dev
       - run: python -m pytest -q
       - run: npm run build
