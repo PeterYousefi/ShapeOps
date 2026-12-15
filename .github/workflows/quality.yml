@@ -23,6 +23,7 @@ jobs:
       - run: pip install -r requirements-dev.txt
       - run: npm ci
       - run: python scripts/workflow_policy.py
+      - run: python scripts/container_image_policy.py
       - run: ruff check backend scripts tests --select F
       - run: mypy backend --ignore-missing-imports --follow-imports=silent
       - run: pip-audit -r requirements-dev.txt
@@ -56,7 +57,7 @@ jobs:
       - run: docker compose config --quiet
       - run: docker build -t shapeops:ci .
       - name: Scan built image with official Trivy container
-        run: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/artifacts:/reports" aquasec/trivy:0.76.0 image --scanners vuln --severity CRITICAL --exit-code 1 --format json --output /reports/container-audit.json shapeops:ci
+        run: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/artifacts:/reports" aquasec/trivy:0.76.0@sha256:2416d1f74045b57274df1a340eee6b510cacd73c66a6ccb8da092b117eb7d222 image --scanners vuln --severity CRITICAL --exit-code 1 --format json --output /reports/container-audit.json shapeops:ci
       - name: Verify actual Prometheus and Grafana runtime
         run: ./scripts/monitoring-smoke.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
