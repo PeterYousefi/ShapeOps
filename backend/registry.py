@@ -3,6 +3,7 @@ import hashlib
 import json
 import math
 from pathlib import Path
+import re
 import sqlite3
 import time
 import uuid
@@ -28,7 +29,9 @@ def initialize(db: sqlite3.Connection) -> None:
     db.execute("CREATE INDEX IF NOT EXISTS training_runs_order ON training_runs(completed_at DESC,id DESC)")
     db.execute("CREATE TABLE IF NOT EXISTS training_failures (id TEXT PRIMARY KEY, started_at REAL NOT NULL, failed_at REAL NOT NULL CHECK(failed_at >= started_at), category TEXT NOT NULL CHECK(category IN ('validation','storage','execution')))")
     db.execute("CREATE INDEX IF NOT EXISTS training_failures_order ON training_failures(failed_at DESC,id DESC)")
-    for table in ("training_runs", "run_models", "training_failures"):
+    db.execute("CREATE TABLE IF NOT EXISTS training_attempt_events (sequence INTEGER PRIMARY KEY AUTOINCREMENT, event_id TEXT NOT NULL UNIQUE, attempt_id TEXT NOT NULL, event TEXT NOT NULL CHECK(event IN ('started','completed','failed')), occurred_at REAL NOT NULL, category TEXT CHECK(category IN ('validation','storage','execution')), run_id TEXT)")
+    db.execute("CREATE INDEX IF NOT EXISTS training_attempts_order ON training_attempt_events(attempt_id,sequence DESC)")
+    for table in ("training_runs", "run_models", "training_failures", "training_attempt_events"):
         for action in ("UPDATE", "DELETE"):
             db.execute(f"CREATE TRIGGER IF NOT EXISTS immutable_{table}_{action.lower()} BEFORE {action} ON {table} BEGIN SELECT RAISE(ABORT,'Training journal is append-only'); END")
 
@@ -145,5 +148,91 @@ def list_failures(path: Path, limit: int = 20) -> list[dict]:
             "SELECT id,started_at,failed_at,category FROM training_failures ORDER BY failed_at DESC,id DESC LIMIT ?",
             (limit,),
         )]
+    finally:
+        db.close()
+
+
+def record_attempt_event(
+    path: Path,
+    attempt_id: str,
+    event: str,
+    *,
+    occurred_at: float | None = None,
+    category: str | None = None,
+    run_id: str | None = None,
+) -> None:
+    """Append a validated lifecycle event to the persistent initialization journal."""
+    when = time.time() if occurred_at is None else occurred_at
+    if not re.fullmatch(r"[a-f0-9]{32}", attempt_id):
+        raise ValueError("Invalid training attempt identity")
+    if event not in {"started", "completed", "failed"} or not math.isfinite(when) or when < 0:
+        raise ValueError("Invalid training attempt event")
+    if event == "started" and (category is not None or run_id is not None):
+        raise ValueError("Started attempts cannot contain terminal metadata")
+    if event == "completed" and (category is not None or run_id is None):
+        raise ValueError("Completed attempts require run lineage and cannot contain a failure category")
+    if event == "failed" and (category not in {"validation", "storage", "execution"} or run_id is not None):
+        raise ValueError("Failed attempts require a bounded failure category")
+    if run_id is not None and not re.fullmatch(r"[a-f0-9]{32}", run_id):
+        raise ValueError("Invalid training run identity")
+
+    db = connect(path)
+    try:
+        with db:
+            initialize(db)
+            prior = db.execute(
+                "SELECT event,occurred_at FROM training_attempt_events WHERE attempt_id=? ORDER BY sequence",
+                (attempt_id,),
+            ).fetchall()
+            if event == "started":
+                if prior:
+                    raise ValueError("Training attempt already exists")
+            elif not prior or prior[-1]["event"] != "started":
+                raise ValueError("Terminal event requires one unfinished attempt")
+            elif when < prior[-1]["occurred_at"]:
+                raise ValueError("Training attempt events must be chronological")
+            db.execute(
+                "INSERT INTO training_attempt_events(event_id,attempt_id,event,occurred_at,category,run_id) VALUES (?,?,?,?,?,?)",
+                (uuid.uuid4().hex, attempt_id, event, when, category, run_id),
+            )
+    finally:
+        db.close()
+
+
+def list_attempts(path: Path, limit: int = 20) -> list[dict]:
+    """List completed, failed, or restart-detected attempts without migrating a legacy DB."""
+    if not 1 <= limit <= 100:
+        raise ValueError("History limit must be between one and one hundred")
+    if not path.exists():
+        return []
+    db = connect(path, readonly=True)
+    try:
+        db.execute("BEGIN")
+        if db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='training_attempt_events'").fetchone() is None:
+            return []
+        latest = db.execute(
+            "SELECT event_id,attempt_id,event,occurred_at,category,run_id FROM training_attempt_events e "
+            "WHERE sequence=(SELECT MAX(sequence) FROM training_attempt_events WHERE attempt_id=e.attempt_id) "
+            "ORDER BY sequence DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+        attempts = []
+        for row in latest:
+            start = db.execute(
+                "SELECT occurred_at FROM training_attempt_events WHERE attempt_id=? AND event='started' ORDER BY sequence LIMIT 1",
+                (row["attempt_id"],),
+            ).fetchone()
+            if start is None:
+                raise ValueError("Training attempt journal is missing its start event")
+            status = {"started": "interrupted", "completed": "completed", "failed": "failed"}[row["event"]]
+            attempts.append({
+                "id": row["attempt_id"],
+                "started_at": start["occurred_at"],
+                "finished_at": None if status == "interrupted" else row["occurred_at"],
+                "status": status,
+                "category": row["category"],
+                "run_id": row["run_id"],
+            })
+        return attempts
     finally:
         db.close()

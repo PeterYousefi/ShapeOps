@@ -2,7 +2,7 @@
 import sqlite3
 import time
 import pytest
-from backend.registry import record_failure, list_failures, list_runs, connect
+from backend.registry import record_failure, list_failures, list_runs, list_attempts, connect
 
 
 def test_failure_journal_is_persistent_append_only_and_separate(tmp_path):
@@ -61,12 +61,16 @@ def test_training_wrapper_records_actual_handled_failure_and_reraises(tmp_path, 
     assert captured.value is error
     rows = list_failures(tmp_path / 'registry.sqlite')
     assert len(rows) == 1 and rows[0]['category'] == category
+    attempts = list_attempts(tmp_path / 'registry.sqlite')
+    assert len(attempts) == 1 and attempts[0]['status'] == 'failed'
+    assert attempts[0]['category'] == category and attempts[0]['id'] != rows[0]['id']
     assert 'private fixture secret' not in str(rows)
     assert set(rows[0]) == {'id', 'started_at', 'failed_at', 'category'}
 
 
-def test_failure_journal_error_preserves_original_failure(monkeypatch, caplog):
+def test_failure_journal_error_preserves_original_failure(tmp_path, monkeypatch, caplog):
     from backend import training
+    monkeypatch.setenv('SHAPEOPS_DATA_DIR', str(tmp_path))
     error = RuntimeError('original fixture failure')
     def fail():
         raise error
@@ -81,13 +85,16 @@ def test_failure_journal_error_preserves_original_failure(monkeypatch, caplog):
     assert 'fixture storage unavailable' not in caplog.text
 
 
-def test_successful_wrapper_preserves_result_and_does_not_record_failure(tmp_path, monkeypatch):
+def test_successful_wrapper_preserves_result_and_records_attempt(tmp_path, monkeypatch):
     from backend import training
-    result = object()
+    from backend.registry import list_attempts
+    result = (object(), [{'run_id': 'b' * 32}], object(), object())
     monkeypatch.setenv('SHAPEOPS_DATA_DIR', str(tmp_path))
     monkeypatch.setattr(training, '_train', lambda: result)
     assert training.train() is result
-    assert not (tmp_path / 'registry.sqlite').exists()
+    attempts = list_attempts(tmp_path / 'registry.sqlite')
+    assert len(attempts) == 1 and attempts[0]['status'] == 'completed'
+    assert attempts[0]['run_id'] == 'b' * 32
 
 
 @pytest.mark.parametrize('changes', [{'failed_at': 0.0}, {'started_at': float('nan')}, {'category': 'traceback'}, {'diagnostics': 'private'}])

@@ -2537,6 +2537,31 @@ function App() {
                         "Single model card and validation metadata lookup",
                       ],
                       [
+                        "GET",
+                        "/api/registry/runs",
+                        "Bounded completed training-run lineage history",
+                      ],
+                      [
+                        "GET",
+                        "/api/registry/runs/{run_id}",
+                        "Immutable manifests for one completed training run",
+                      ],
+                      [
+                        "GET",
+                        "/api/registry/attempts",
+                        "Actual baseline initialization lifecycle events; missing terminal events are reported as interrupted",
+                      ],
+                      [
+                        "GET",
+                        "/api/registry/failures",
+                        "Handled baseline failures with bounded safe categories",
+                      ],
+                      [
+                        "GET",
+                        "/api/registry/candidate-jobs",
+                        "Bounded discovery of isolated local candidate jobs",
+                      ],
+                      [
                         "POST",
                         "/api/inference/sample",
                         "Sample solid inference",

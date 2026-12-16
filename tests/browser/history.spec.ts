@@ -72,6 +72,24 @@ test("registry displays genuine candidate packages and completed lineage", async
     .click();
   const runs = await (await request.get("/api/registry/runs?limit=20")).json();
   await expect(panel.getByText(runs.runs[0].id, { exact: true })).toBeVisible();
+  const attempts = await (
+    await request.get("/api/registry/attempts?limit=20")
+  ).json();
+  const completedAttempt = attempts.attempts.find(
+    (row: { status: string; run_id: string | null }) =>
+      row.status === "completed" && row.run_id,
+  );
+  expect(completedAttempt, "Baseline training should persist its actual attempt").toBeTruthy();
+  await panel
+    .getByRole("button", { name: "Initialization attempts", exact: true })
+    .click();
+  await expect(
+    panel.getByText(completedAttempt.run_id, { exact: true }),
+  ).toBeVisible();
+  await expect(
+    panel.locator(".history-detail").getByText("completed", { exact: true }),
+  ).toBeVisible();
+  await panel.screenshot({ path: "artifacts/history-attempts-desktop.png" });
   await page.setViewportSize({ width: 390, height: 844 });
   await expect
     .poll(() =>
@@ -79,6 +97,7 @@ test("registry displays genuine candidate packages and completed lineage", async
     )
     .toBeTruthy();
   await panel.screenshot({ path: "artifacts/history-registry-mobile.png" });
+  await panel.screenshot({ path: "artifacts/history-attempts-mobile.png" });
   await panel
     .getByRole("button", { name: "Initialization failures", exact: true })
     .click();

@@ -12,7 +12,7 @@
 | Distinct model versions | RF v1 and Extra Trees v2; separate artifacts, log-loss, probabilities | Verified; distinct parameter sets and performance characteristics |
 | Training/evaluation pipeline | Seeded generation, validation, group holdout, report/package | Local pipeline; candidate job task and typed run discovery |
 | BRepNet/Fusion investigation | `docs/model-research.md` with upstream sources | Evaluated and documented; legally compatible clean-room alternative implemented |
-| Registry metadata and model cards | Content-addressed immutable packages, training runs journal, candidate jobs discovery | Implemented with SQLite append-only journals and package checksums |
+| Registry metadata and model cards | Content-addressed immutable packages, completed runs, persistent initialization attempts, candidate job discovery | Implemented with SQLite append-only journals, typed read-only history contracts, and package checksums; durable worker scheduling/cloud archival remain open |
 | Explicit quality/security gates | Pure gate functions, timing-safe bearer token authentication, immutable triggers | Implemented in `backend/release.py` and verified in test suite |
 | Runtime observability | SQLite traces, real counters, percentiles, confidence, OOD, errors | Verified local; latest 1,000 retained requests with 7-day cutoff |
 | Prometheus/Grafana | `/metrics` endpoint and dashboard-as-code | Verified; Prometheus/Grafana runtime smoke required in CI container job |
@@ -24,8 +24,8 @@
 | Docker | Multi-stage nonroot image (`uid 10001`), read-only root, seccomp profile | Zero CRITICAL findings in official Aquasec Trivy scan on Ubuntu base |
 | Kubernetes | Helm lint/render; Kind disposable cluster deployment, STEP upload smoke, and rollback validation | Actual Kind deployment, inference, and rollback verified in hosted CI |
 | Terraform | `fmt`, `init`, `validate`, checksum-pinned security scanner with positive control | Insecure storage finding remediated in IaC; approval boundary maintained |
-| CI/CD | GitHub Actions workflow with 4 parallel status checks required on PR heads | All 4 gates (`application`, `container`, `kubernetes`, `terraform`) green across 43 merged PRs |
-| Git progress | 103 commits, 43 merged pull requests to `PeterYousefi/ShapeOps` | Natural cohesive commit history; no manufactured volume |
+| CI/CD | GitHub Actions workflow with 4 parallel status checks required on PR heads | All 4 gates (`application`, `container`, `kubernetes`, `terraform`) green across 54 merged PRs at the dated 2026-12-15 checkpoint |
+| Git progress | 194 default-main commits and 54 merged pull requests as verified 2026-12-15 before this branch | Natural cohesive engineering history; count is a dated checkpoint and must never drive artificial commits |
 | Domain and cloud cost | `docs/azure-readiness.md` | Cost estimates and architecture documented; no billable actions without approval |
 | Documentation and walkthrough | Complete documentation library and `docs/portfolio-walkthrough.md` | Detailed platform architecture, 5-minute tour, and engineering competencies |
 | Public production deployment | None | Requires explicit approval and remaining release readiness work |

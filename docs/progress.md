@@ -294,6 +294,18 @@ This increment delivers single incident recovery drill inspection, Prometheus dr
 9. `docs/operations.md`: Documented drill inspection by identifier and Prometheus drill metric.
 10. `docs/progress.md`: Recorded delivery of incident drill lookup and operational metrics tooling.
 
+## Durable baseline initialization attempt history
+
+The model registry now preserves actual synchronous baseline initialization lifecycle events:
+
+1. `backend/registry.py`: Added append-only start/completion/failure events with transaction-validated ordering, immutable triggers, bounded read-only history, and interrupted-state inference when no terminal event exists.
+2. `backend/training.py`: Records initialization before model work; successful completion must reference the persisted training run. Handled failures record only a closed category, not exception diagnostics.
+3. `backend/responses.py` and `backend/app.py`: Added strict bounded `TrainingAttemptHistory` for `GET /api/registry/attempts`; legacy DB reads do not migrate missing attempt tables.
+4. `src/EngineeringHistory.tsx`: Added a selectable, accessible attempt inspector to Model Registry, with actual IDs/run lineage and explicit explanation that interrupted is inferred from a missing terminal event.
+5. Tests cover lifecycle transitions, invalid metadata, append-only behavior, legacy DB reads, API/OpenAPI bounds, and responsive browser inspection. New desktop/mobile screenshots were captured in `artifacts/history-attempts-{desktop,mobile}.png` and visually reviewed.
+
+Local verification on 2026-12-15: full backend suite 426 passed, 1 platform-specific skip; focused attempt/failure/API suite 27 passed; four browser history tests passed after correcting a locator ambiguity; Ruff F, baseline MyPy, and Vite production build passed. The existing 500 kB Three.js chunk advisory remains. Hosted four-gate verification is pending for the review branch. Main was at 194 commits and 54 merged PRs before this increment. This work records baseline startup attempts only; candidate-worker scheduling, cloud durability, and industrial model validation remain open.
+
 
 
 

@@ -15,10 +15,10 @@ from backend.security import AdmissionMiddleware, BodyLimitMiddleware, RateLimit
 from backend.worker_limits import MAX_RESULT_BYTES
 from backend.retention import initialize_retention, prune_records
 from backend.contracts import Geometry, validate_geometry
-from backend.registry import list_runs, get_run, list_failures
+from backend.registry import list_runs, get_run, list_failures, list_attempts
 from backend.drift import observation as drift_observation
 from backend.job_history import list_jobs, get_job, HistoryCapacityError
-from backend.responses import InferenceResult, TelemetryResponse, OperationsResponse, DrillResult, RegisteredModel, TrainingHistory, TrainingRunDetail, TrainingFailureHistory, CandidateJob, CandidateJobHistory, DriftHistory, DriftObservation, ReadinessChecks, ReadinessResponse, SampleEntry, SampleMetadata, VersionResponse, RequestRecord
+from backend.responses import InferenceResult, TelemetryResponse, OperationsResponse, DrillResult, RegisteredModel, TrainingHistory, TrainingRunDetail, TrainingFailureHistory, TrainingAttemptHistory, CandidateJob, CandidateJobHistory, DriftHistory, DriftObservation, ReadinessChecks, ReadinessResponse, SampleEntry, SampleMetadata, VersionResponse, RequestRecord
 
 logger = logging.getLogger("shapeops")
 logging.basicConfig(level=logging.INFO, format="%(message)s")
@@ -503,6 +503,11 @@ def training_runs(limit: int = Query(20, ge=1, le=100)):
 @app.get("/api/registry/failures", response_model=TrainingFailureHistory)
 def training_failures(limit: int = Query(20, ge=1, le=100)):
     return {"origin": "Actual handled local baseline initialization failures", "failures": list_failures(REGISTRY_DB, limit)}
+
+
+@app.get("/api/registry/attempts", response_model=TrainingAttemptHistory)
+def training_attempts(limit: int = Query(20, ge=1, le=100)):
+    return {"origin": "Actual local baseline initialization attempts", "attempts": list_attempts(REGISTRY_DB, limit)}
 
 
 @app.get("/api/registry/candidate-jobs", response_model=CandidateJobHistory)
