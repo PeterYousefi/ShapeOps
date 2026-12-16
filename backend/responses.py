@@ -261,6 +261,39 @@ class TrainingFailureHistory(OutputModel):
     failures: Annotated[list[TrainingFailure], Field(max_length=100)]
 
 
+class TrainingAttempt(OutputModel):
+    id: RunIdentity
+    started_at: Nonnegative
+    finished_at: Nonnegative | None
+    status: Literal["completed", "failed", "interrupted"]
+    category: Literal["validation", "storage", "execution"] | None
+    run_id: RunIdentity | None
+
+    @model_validator(mode="after")
+    def consistent_state(self) -> Self:
+        if self.status == "interrupted":
+            if self.finished_at is not None or self.category is not None or self.run_id is not None:
+                raise ValueError("Interrupted attempts cannot contain terminal metadata")
+        elif self.finished_at is None or self.finished_at < self.started_at:
+            raise ValueError("Finished attempt requires chronological timestamps")
+        elif self.status == "failed" and (self.category is None or self.run_id is not None):
+            raise ValueError("Failed attempts require a category and cannot reference a completed run")
+        elif self.status == "completed" and (self.category is not None or self.run_id is None):
+            raise ValueError("Completed attempts require run lineage and cannot contain a failure category")
+        return self
+
+
+class TrainingAttemptHistory(OutputModel):
+    origin: Literal["Actual local baseline initialization attempts"]
+    attempts: Annotated[list[TrainingAttempt], Field(max_length=100)]
+
+    @model_validator(mode="after")
+    def unique_attempts(self) -> Self:
+        if len({attempt.id for attempt in self.attempts}) != len(self.attempts):
+            raise ValueError("Duplicate training attempts")
+        return self
+
+
 class CandidateJob(OutputModel):
     id: RunIdentity
     started_at: Nonnegative

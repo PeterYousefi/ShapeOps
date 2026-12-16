@@ -5,6 +5,7 @@ import type {
   DriftHistory,
   FailureHistory,
   ReleasesHistory,
+  TrainingAttemptHistory,
   TrainingHistory,
 } from "./types";
 
@@ -309,14 +310,31 @@ export function RegistryHistory({ refreshKey }: { refreshKey: number }) {
     "/api/registry/failures?limit=20",
     refreshKey,
   );
-  const [mode, setMode] = useState<"jobs" | "runs" | "failures">("jobs");
+  const attempts = useHistory<TrainingAttemptHistory>(
+    "/api/registry/attempts?limit=20",
+    refreshKey,
+  );
+  const [mode, setMode] = useState<
+    "jobs" | "runs" | "failures" | "attempts"
+  >("jobs");
   const [selectedJob, setSelectedJob] = useState("");
   const [selectedRun, setSelectedRun] = useState("");
-  const remote = mode === "jobs" ? jobs : mode === "runs" ? runs : failures;
+  const [selectedAttempt, setSelectedAttempt] = useState("");
+  const remote =
+    mode === "jobs"
+      ? jobs
+      : mode === "runs"
+        ? runs
+        : mode === "failures"
+          ? failures
+          : attempts;
   const job =
     jobs.data?.jobs.find((row) => row.id === selectedJob) ?? jobs.data?.jobs[0];
   const run =
     runs.data?.runs.find((row) => row.id === selectedRun) ?? runs.data?.runs[0];
+  const attempt =
+    attempts.data?.attempts.find((row) => row.id === selectedAttempt) ??
+    attempts.data?.attempts[0];
   return (
     <section
       className="panel engineering-history registry-history"
@@ -338,6 +356,7 @@ export function RegistryHistory({ refreshKey }: { refreshKey: number }) {
           [
             ["jobs", "Candidate jobs"],
             ["runs", "Completed runs"],
+            ["attempts", "Initialization attempts"],
             ["failures", "Initialization failures"],
           ] as const
         ).map(([id, title]) => (
@@ -427,6 +446,65 @@ export function RegistryHistory({ refreshKey }: { refreshKey: number }) {
               Create an isolated job from the trusted local command line. This
               public interface cannot start training or promote a model.
               <code>.venv/bin/python -m backend.candidate_job</code>
+            </Blank>
+          )
+        )
+      ) : mode === "attempts" ? (
+        attempt ? (
+          <div className="history-explorer">
+            <div className="history-list" aria-label="Initialization attempts">
+              {attempts.data?.attempts.map((row) => (
+                <button
+                  className="history-attempt-row"
+                  key={row.id}
+                  aria-pressed={row.id === attempt.id}
+                  onClick={() => setSelectedAttempt(row.id)}
+                >
+                  <span className="mono">{row.id.slice(0, 12)}</span>
+                  <Status warning={row.status !== "completed"}>
+                    {row.status}
+                  </Status>
+                  <small>{date(row.started_at)}</small>
+                </button>
+              ))}
+            </div>
+            <div className="history-detail">
+              <Status warning={attempt.status !== "completed"}>
+                {attempt.status}
+              </Status>
+              <h3>Baseline initialization</h3>
+              <dl>
+                <dt>Attempt identity</dt>
+                <dd><code>{attempt.id}</code></dd>
+                <dt>Started</dt>
+                <dd>{date(attempt.started_at)}</dd>
+                <dt>Finished</dt>
+                <dd>{attempt.finished_at === null ? "No terminal event recorded" : date(attempt.finished_at)}</dd>
+                {attempt.category && (
+                  <>
+                    <dt>Failure category</dt>
+                    <dd>{attempt.category}</dd>
+                  </>
+                )}
+                {attempt.run_id && (
+                  <>
+                    <dt>Completed training run</dt>
+                    <dd><code>{attempt.run_id}</code></dd>
+                  </>
+                )}
+              </dl>
+              <p className="history-caveat">
+                An interrupted status means the durable start event has no
+                completion or failure event. It is inferred from the journal;
+                no error diagnostics are retained.
+              </p>
+            </div>
+          </div>
+        ) : (
+          !remote.error && (
+            <Blank title="No initialization attempts recorded">
+              Future baseline initialization attempts are recorded as they
+              happen. Existing runs are not backfilled.
             </Blank>
           )
         )

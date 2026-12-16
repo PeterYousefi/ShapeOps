@@ -405,6 +405,45 @@ def test_failed_training_history_api_is_bounded_typed_and_read_only(client, tmp_
     assert schema['$ref'].endswith('/TrainingFailureHistory')
 
 
+def test_training_attempt_api_returns_actual_states_with_a_strict_read_only_contract(client, tmp_path, monkeypatch):
+    import time
+    import uuid
+    import backend.app as module
+    from backend.registry import record_attempt_event
+    from pydantic import ValidationError
+    from backend.responses import TrainingAttemptHistory
+
+    path = tmp_path / 'attempt-history.sqlite'
+    monkeypatch.setattr(module, 'REGISTRY_DB', path)
+    assert client.get('/api/registry/attempts').json()['attempts'] == []
+    assert not path.exists()
+    now = time.time()
+    identity, interrupted = uuid.uuid4().hex, uuid.uuid4().hex
+    run_id = uuid.uuid4().hex
+    record_attempt_event(path, identity, 'started', occurred_at=now)
+    record_attempt_event(path, identity, 'completed', occurred_at=now + 1, run_id=run_id)
+    record_attempt_event(path, interrupted, 'started', occurred_at=now - 1)
+    response = client.get('/api/registry/attempts?limit=2')
+    assert response.status_code == 200
+    history = response.json()
+    assert history['origin'] == 'Actual local baseline initialization attempts'
+    TrainingAttemptHistory.model_validate(history)
+    assert history['attempts'][0]['id'] == interrupted
+    assert history['attempts'][0]['status'] == 'interrupted'
+    assert history['attempts'][1]['id'] == identity
+    assert history['attempts'][1]['status'] == 'completed'
+    assert history['attempts'][1]['run_id'] == run_id
+    assert client.get('/api/registry/attempts?limit=101').status_code == 422
+    assert client.post('/api/registry/attempts').status_code == 405
+    schema = client.get('/openapi.json').json()['paths']['/api/registry/attempts']['get']['responses']['200']['content']['application/json']['schema']
+    assert schema['$ref'].endswith('/TrainingAttemptHistory')
+    with pytest.raises(ValidationError):
+        TrainingAttemptHistory.model_validate({**history, 'origin': 'Invented results'})
+    duplicate = {**history, 'attempts': history['attempts'] + [history['attempts'][0]]}
+    with pytest.raises(ValidationError):
+        TrainingAttemptHistory.model_validate(duplicate)
+
+
 def test_candidate_job_history_api_is_read_only_and_survives_reopen(client, tmp_path, monkeypatch):
     import json
     import backend.app as module

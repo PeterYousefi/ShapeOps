@@ -149,6 +149,18 @@ export type TrainingFailure = {
   category: "validation" | "storage" | "execution";
 };
 export type FailureHistory = { origin: string; failures: TrainingFailure[] };
+export type TrainingAttempt = {
+  id: string;
+  started_at: number;
+  finished_at: number | null;
+  status: "completed" | "failed" | "interrupted";
+  category: "validation" | "storage" | "execution" | null;
+  run_id: string | null;
+};
+export type TrainingAttemptHistory = {
+  origin: string;
+  attempts: TrainingAttempt[];
+};
 
 export type ReleaseRecord = {
   id: string;

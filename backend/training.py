@@ -1,6 +1,6 @@
 """Reproducible surface-classification baseline on owned procedural solids."""
 
-import hashlib, json, subprocess, platform, os, io, time, logging, sqlite3
+import hashlib, json, subprocess, platform, os, io, time, logging, sqlite3, uuid
 from pathlib import Path
 import numpy as np
 import cadquery as cq
@@ -12,7 +12,7 @@ from sklearn.ensemble import (
 from sklearn.metrics import accuracy_score, f1_score, log_loss
 import sklearn
 import joblib
-from backend.registry import record_run, record_failure
+from backend.registry import record_run, record_failure, record_attempt_event
 from backend.packages import publish_package
 from backend.governance import evaluate_gates
 from backend.cad import features, LABELS, describe, sample_shape
@@ -21,17 +21,29 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def train():
-    """Persist handled baseline-initialization failures without storing diagnostics."""
+    """Persist actual initialization lifecycle events without storing diagnostics."""
     started_at = time.time()
+    data_dir = Path(os.environ.get("SHAPEOPS_DATA_DIR", str(ROOT / ".runtime")))
+    registry_path = data_dir / "registry.sqlite"
+    attempt_id = uuid.uuid4().hex
+    attempt_recorded = False
     try:
-        return _train()
+        record_attempt_event(registry_path, attempt_id, "started", occurred_at=started_at)
+        attempt_recorded = True
+        result = _train()
+        records = result[1] if isinstance(result, tuple) and len(result) > 1 else []
+        run_id = records[0].get("run_id") if records and isinstance(records[0], dict) else None
+        record_attempt_event(registry_path, attempt_id, "completed", run_id=run_id)
+        return result
     except Exception as error:
         category = "storage" if isinstance(error, (OSError, sqlite3.Error)) else "validation" if isinstance(error, ValueError) else "execution"
+        if attempt_recorded:
+            try:
+                record_attempt_event(registry_path, attempt_id, "failed", category=category)
+            except Exception:
+                logging.getLogger(__name__).error("Failed to persist baseline initialization attempt status")
         try:
-            record_failure(
-                Path(os.environ.get("SHAPEOPS_DATA_DIR", str(ROOT / ".runtime"))) / "registry.sqlite",
-                started_at, category,
-            )
+            record_failure(registry_path, started_at, category)
         except Exception:
             # A broken/full store cannot durably record its own failure. Preserve
             # the original exception and never claim that persistence succeeded.

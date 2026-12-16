@@ -3,7 +3,7 @@
 > 🚀 **Live Demo:** [https://shapeops.thankfulsea-51976d63.canadacentral.azurecontainerapps.io](https://shapeops.thankfulsea-51976d63.canadacentral.azurecontainerapps.io/)  
 > **Production-Grade MLOps Platform for 3D CAD Geometry & Boundary Representation Inference**  
 > **Repository:** [PeterYousefi/ShapeOps](https://github.com/PeterYousefi/ShapeOps)  
-> **Engineering Baseline:** 105 cohesive Git commits, 44 merged pull requests, 4 green CI status checks on every merge.
+> **Engineering Baseline:** 194 cohesive commits on protected `main`, 54 merged pull requests, and four required CI checks, verified on 2026-12-15. This is a dated checkpoint; see GitHub for current history.
 
 ---
 
@@ -126,7 +126,7 @@ ShapeOps maintains rigorous, automated quality gates on every Pull Request.
 flowchart LR
     subgraph CI["GitHub Actions Quality Workflow (4 Parallel Status Checks)"]
         direction TB
-        App["application<br/>• 345+ Python Tests<br/>• 14 Playwright E2E Tests<br/>• axe WCAG A/AA Checks<br/>• MyPy + Ruff Linting<br/>• pip-audit & npm audit"]
+        App["application<br/>• 406+ Python Tests<br/>• 14 Playwright E2E Tests<br/>• axe WCAG A/AA Checks<br/>• MyPy + Ruff Linting<br/>• pip-audit & npm audit"]
         Cont["container<br/>• Multi-Stage Docker Build<br/>• Trivy CRITICAL=0 Scan<br/>• Prometheus & Grafana Smoke"]
         K8s["kubernetes<br/>• Kind Cluster Creation<br/>• Helm Lint & Deploy<br/>• Native STEP Upload Smoke<br/>• Recreate Restart Smoke<br/>• Rollback & Recovery Validation"]
         Tf["terraform<br/>• Format & Validation<br/>• Checksum-Pinned Security Gate<br/>• Positive Insecure Control"]
@@ -138,7 +138,7 @@ flowchart LR
 ```
 
 ### Verified Test Summary
-- **Backend Tests:** 345+ passed, 1 skipped (Linux-only memory ceiling probe skipped on macOS host; verified passing on Ubuntu in CI).
+- **Backend Tests:** The latest hosted main-source run at the 2026-12-15 checkpoint passed 406 tests; one Linux-only memory ceiling probe is skipped on macOS and verified on Ubuntu CI. Newer branch tests require their own hosted results before acceptance.
 - **End-to-End Browser Tests:** 14 Playwright tests covering complete desktop walkthrough, mobile responsive layouts (390×844), camera frustum bounding, and history persistence.
 - **Accessibility:** Zero axe-core violations across WCAG 2.0 A, 2.0 AA, and 2.1 AA rules across all six application screens.
 - **Security Audits:**
@@ -151,6 +151,6 @@ flowchart LR
 
 ## 5. Summary & Next Steps
 
-ShapeOps fulfills every operational, architectural, and engineering requirement outlined in the engineering build contract.
+ShapeOps has a functional local engineering application and a substantial set of verified operational safeguards. The full production-oriented engineering contract remains in progress: legally usable industrial CAD data and expert labels are still required for credible model calibration/generalization, identity-provider federation and distributed controls remain open, and durable cloud operations require approved cost/security decisions.
 
-All cloud architecture components are fully drafted in Terraform, containerized for Helm/Kubernetes, and validated via local Kind clusters and GitHub Actions CI. Deployment to live billable Azure infrastructure remains safely approval-gated awaiting explicit user authorization.
+Cloud architecture is represented in Terraform and validated by non-deploying CI; container and Kubernetes behavior is validated in hosted disposable infrastructure. No Azure resources have been provisioned or deployed. Any Azure plan, cost, subscription, and production authorization remains a separate prerequisite.
