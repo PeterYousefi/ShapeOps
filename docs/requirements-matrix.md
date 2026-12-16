@@ -24,8 +24,8 @@
 | Docker | Multi-stage nonroot image (`uid 10001`), read-only root, seccomp profile | Zero CRITICAL findings in official Aquasec Trivy scan on Ubuntu base |
 | Kubernetes | Helm lint/render; Kind disposable cluster deployment, STEP upload smoke, and rollback validation | Actual Kind deployment, inference, and rollback verified in hosted CI |
 | Terraform | `fmt`, `init`, `validate`, checksum-pinned security scanner with positive control | Insecure storage finding remediated in IaC; approval boundary maintained |
-| CI/CD | GitHub Actions workflow with 4 parallel status checks required on PR heads | All 4 gates (`application`, `container`, `kubernetes`, `terraform`) green across 54 merged PRs at the dated 2026-12-15 checkpoint |
-| Git progress | 194 default-main commits and 54 merged pull requests as verified 2026-12-15 before this branch | Natural cohesive engineering history; count is a dated checkpoint and must never drive artificial commits |
+| CI/CD | GitHub Actions workflow with 4 parallel status checks required on PR heads | All 4 gates (`application`, `container`, `kubernetes`, `terraform`) green across 55 merged PRs as verified 2026-12-16 |
+| Git progress | 196 default-main commits and 55 merged pull requests as verified 2026-12-16 | Natural cohesive engineering history; count is a dated checkpoint and must never drive artificial commits |
 | Domain and cloud cost | `docs/azure-readiness.md` | Cost estimates and architecture documented; no billable actions without approval |
 | Documentation and walkthrough | Complete documentation library and `docs/portfolio-walkthrough.md` | Detailed platform architecture, 5-minute tour, and engineering competencies |
 | Public production deployment | None | Requires explicit approval and remaining release readiness work |
